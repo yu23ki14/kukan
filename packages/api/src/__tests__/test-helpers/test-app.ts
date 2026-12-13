@@ -37,6 +37,7 @@ import { announcementsRouter } from '../../routes/announcements'
 import { siteRouter } from '../../routes/site'
 import { passagesRouter } from '../../routes/passages'
 import { activityRouter } from '../../routes/activity'
+import { downloadsRouter } from '../../routes/downloads'
 import { mcpRouter } from '../../routes/mcp'
 import { odataRouter } from '../../routes/odata'
 import { ODATA_BASE_PATH, SITEMAP_BASE_PATH } from '@kukan/shared'
@@ -291,6 +292,7 @@ export function createTestApp(db: Database, overrides?: TestAppOverrides) {
   apiV1.route('/announcements', announcementsRouter)
   apiV1.route('/passages', passagesRouter)
   apiV1.route('/activity', activityRouter)
+  apiV1.route('/downloads', downloadsRouter)
   apiV1.route('/site', siteRouter)
   app.route('/api/v1', apiV1)
 

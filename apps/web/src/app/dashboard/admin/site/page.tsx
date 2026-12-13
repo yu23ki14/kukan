@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { DataResetCard } from '@/components/dashboard/site/data-reset-card'
+import { DownloadLogReadersCard } from '@/components/dashboard/site/download-log-readers-card'
 import { RegistrationCard } from '@/components/dashboard/site/registration-card'
 import { SearchExamplesCard } from '@/components/dashboard/site/search-examples-card'
 import { SiteMetadataCard } from '@/components/dashboard/site/site-metadata-card'
@@ -42,6 +43,9 @@ export default async function AdminSitePage() {
 
       {/* Self-Registration */}
       <RegistrationCard />
+
+      {/* Who may read who downloaded what (ADR-076) */}
+      <DownloadLogReadersCard />
 
       <DataResetCard />
     </div>

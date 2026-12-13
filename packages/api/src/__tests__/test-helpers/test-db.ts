@@ -93,6 +93,8 @@ export async function cleanDatabase() {
     'api_token',
     'audit_log',
     'activity',
+    'resource_download',
+    'download_salt',
     'announcement',
     'system_setting',
     'ai_usage',

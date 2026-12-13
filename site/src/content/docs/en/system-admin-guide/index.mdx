@@ -420,6 +420,15 @@ system administrators create users from the admin dashboard. While no
 users exist, self-registration is enabled regardless of the setting so the
 instance can be bootstrapped.
 
+### Users who may read the download log
+
+KUKAN records resource downloads as one per person, resource and day, and keeps them for a year. Who
+downloaded which data on which day can be read through the API (`GET /api/v1/downloads`) by system
+administrators and the users named on the dashboard (Site Management → Users who may read the download
+log) only. Name the accounts of outside systems that compute rewards for use and the like. An
+organization's editors can read the counts for their organization's datasets, not who fetched them.
+Whether to tell users about this record is the site operator's decision.
+
 ### What an API token cannot do
 
 Even a sysadmin's API token cannot do the following (403). This keeps a leaked token from creating an account that outlives the token's revocation. Sign in to the dashboard to do them; the first sysadmin can also be created with `pnpm db:create-user`.
@@ -427,6 +436,7 @@ Even a sysadmin's API token cannot do the following (403). This keeps a leaked t
 - Create, change, delete, restore or purge users, or reset their passwords
 - Data reset (deleting all data)
 - Turn user self-registration on or off
+- Name the users who may read the download log
 - Issue, list or revoke API tokens
 
 Listing users and their statistics, rebuilding the index, the other settings, job operations and the rest still take a token as before.

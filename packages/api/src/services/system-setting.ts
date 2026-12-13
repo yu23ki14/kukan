@@ -28,6 +28,7 @@ export const AI_SUGGEST_ENABLED_KEY = 'ai-suggest-enabled'
 export const AI_SUMMARY_LOCALE_KEY = 'ai-summary-locale'
 export const SITE_METADATA_KEY = 'site-metadata'
 export const VOCABULARY_PACKS_KEY = 'vocabulary-packs'
+export const DOWNLOAD_LOG_READERS_KEY = 'download-log-readers'
 
 /** Registry of runtime settings — adding a setting means adding an entry here */
 const SETTING_DEFINITIONS = {
@@ -89,6 +90,15 @@ const SETTING_DEFINITIONS = {
     schema: z
       .array(z.string().regex(PACK_ID_PATTERN))
       .refine((ids) => new Set(ids).size === ids.length, { message: 'A pack named twice' }),
+    default: [] as string[],
+  },
+  // Who besides sysadmins may read who downloaded what (ADR-076): user ids.
+  // Changed from a signed-in session only, like registration
+  [DOWNLOAD_LOG_READERS_KEY]: {
+    schema: z
+      .array(z.string().min(1).max(200))
+      .max(100)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'A user named twice' }),
     default: [] as string[],
   },
 } as const

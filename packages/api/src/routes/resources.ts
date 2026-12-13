@@ -9,6 +9,7 @@ import { zValidator } from '../middleware/validator'
 import { z } from 'zod'
 import { webLakeConfig } from '../services/query/lake-scan'
 import { callerOf, clientIp } from '../middleware/client-ip'
+import { DownloadService, type DownloadKind } from '../services/download-service'
 import {
   ResourceService,
   UPLOAD_TOO_LARGE,
@@ -501,6 +502,31 @@ resourcesRouter.get('/:id/json', async (c) => {
   })
 })
 
+/**
+ * Count a download (ADR-076). A HEAD asks about the file without taking it,
+ * and a failure to count never stops the download: it is logged and the file
+ * served all the same.
+ */
+async function countDownload(
+  c: Context<{ Variables: AppContext }>,
+  resource: { id: string; packageId: string },
+  kind: DownloadKind
+): Promise<void> {
+  if (c.req.method !== 'GET') return
+  try {
+    await new DownloadService(c.get('db'), c.get('env').TIME_ZONE).record({
+      resourceId: resource.id,
+      packageId: resource.packageId,
+      kind,
+      userId: c.get('user')?.id,
+      ip: clientIp(c),
+      userAgent: c.req.header('User-Agent'),
+    })
+  } catch (err) {
+    c.get('logger').error({ err, resourceId: resource.id }, 'Failed to count a download')
+  }
+}
+
 // GET /api/v1/resources/:id/download - Stream file download (public)
 // Upload resources: stream from Storage. External URL: 302 redirect.
 resourcesRouter.get('/:id/download', async (c) => {
@@ -514,6 +540,7 @@ resourcesRouter.get('/:id/download', async (c) => {
     if (!/^https?:\/\//i.test(resource.url)) {
       throw new ValidationError('Resource URL has an unsupported scheme')
     }
+    await countDownload(c, resource, 'redirect')
     return c.redirect(resource.url, 302)
   }
 
@@ -525,6 +552,7 @@ resourcesRouter.get('/:id/download', async (c) => {
   } catch (err) {
     throwIfNotFound(err, id)
   }
+  await countDownload(c, resource, 'file')
 
   const filename = resource.url || resource.id
   const headers = downloadHeaders(
@@ -891,6 +919,7 @@ resourcesRouter.get('/:id/versions/:v/download', async (c) => {
   } catch (err) {
     throwIfNotFound(err, id)
   }
+  await countDownload(c, resource, 'version')
 
   const original = resource.url || resource.id
   const headers = downloadHeaders(

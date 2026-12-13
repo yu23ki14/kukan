@@ -456,6 +456,13 @@
       "when": 1797144918767,
       "tag": "0064_sturdy_captain_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797149359624,
+      "tag": "0065_spooky_the_professor",
+      "breakpoints": true
     }
   ]
 }

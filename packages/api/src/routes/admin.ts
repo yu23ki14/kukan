@@ -96,6 +96,7 @@ import {
   AI_SUGGEST_ENABLED_KEY,
   SETTING_KEYS,
   REGISTRATION_ENABLED_KEY,
+  DOWNLOAD_LOG_READERS_KEY,
   VOCABULARY_PACKS_KEY,
   isSettingKey,
   parseSettingValue,
@@ -389,8 +390,12 @@ adminRouter.put(
     if (!isSettingKey(key)) {
       throw new KukanError(`Unknown setting: ${key}`, 'NOT_FOUND', 404)
     }
-    // Opening registration would let a leaked token make accounts that outlive it
-    if (key === REGISTRATION_ENABLED_KEY && c.get('user')?.authMethod === 'token') {
+    // Opening registration would let a leaked token make accounts that outlive
+    // it; naming a reader, hand who downloaded what to an account that does
+    if (
+      (key === REGISTRATION_ENABLED_KEY || key === DOWNLOAD_LOG_READERS_KEY) &&
+      c.get('user')?.authMethod === 'token'
+    ) {
       throw new ForbiddenError('This operation is available only from a signed-in session')
     }
 
@@ -989,8 +994,11 @@ adminRouter.get('/users', async (c) => {
   const db = c.get('db')
   const { offset, limit } = parsePaginatedQuery(c)
   const q = c.req.query('q')
+  // Named by id, for a screen that holds ids and shows names
+  const ids = c.req.queries('id') ?? []
 
   const conditions = []
+  if (ids.length > 0) conditions.push(inArray(user.id, ids))
   if (q) {
     const pattern = `%${escapeLike(q)}%`
     conditions.push(or(ilike(user.name, pattern), ilike(user.email, pattern)))

@@ -182,6 +182,7 @@ export async function createApp(): Promise<{
   const { siteRouter } = await import('./routes/site')
   const { passagesRouter } = await import('./routes/passages')
   const { activityRouter } = await import('./routes/activity')
+  const { downloadsRouter } = await import('./routes/downloads')
 
   apiV1.route('/organizations', organizationsRouter)
   apiV1.route('/packages', packagesRouter)
@@ -195,6 +196,7 @@ export async function createApp(): Promise<{
   apiV1.route('/site', siteRouter)
   apiV1.route('/passages', passagesRouter)
   apiV1.route('/activity', activityRouter)
+  apiV1.route('/downloads', downloadsRouter)
 
   app.route('/api/v1', apiV1)
 

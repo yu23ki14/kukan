@@ -741,10 +741,29 @@ curl -X POST https://your-kukan-site/api/v1/resources/{id}/versions/2/purge \
 | POST   | `/organizations/{nameOrId}/restore`          | 論理削除済みを復元                                 | sysadmin    |
 | POST   | `/organizations/{nameOrId}/purge`            | 論理削除済みを完全削除（ジョブキュー経由、非同期） | sysadmin    |
 | GET    | `/organizations/{nameOrId}/members`          | メンバー一覧                                       | 組織 member |
+| GET    | `/organizations/{nameOrId}/downloads`        | 組織のデータセットのダウンロード件数               | 組織 editor |
 | POST   | `/organizations/{nameOrId}/members`          | メンバー追加・ロール変更                           | 組織 admin  |
 | DELETE | `/organizations/{nameOrId}/members/{userId}` | メンバー削除                                       | 組織 admin  |
 
 メンバーのロールは `admin` / `editor` / `member` のいずれか。
+
+`GET /organizations/{nameOrId}/downloads` は、その組織がいま持つデータセットの、期間内のダウンロード件数です。
+`from` と `to`（`YYYY-MM-DD`、両端を含む、最長 366 日。日の区切りはサイトのタイムゾーン）を必ず渡します。
+`items` はリソースと種類（`kind`: `file`＝ファイル、`redirect`＝外部 URL への転送、`version`＝過去の版）ごとに、
+`count`（「人×日」の数。同じ人が同じ日に同じリソースを何度取っても 1）と `creatorCount`（そのうちデータセットの
+作成者自身の分）を持ちます。誰がダウンロードしたかは返しません。数えないもの: プレビュー、MCP や API からの
+読み取り、`HEAD`、User-Agent が bot・crawler・spider を含む要求。
+
+## ダウンロードの記録 (downloads)
+
+| Method | Path         | 説明                                         | 認証                                    |
+| ------ | ------------ | -------------------------------------------- | --------------------------------------- |
+| GET    | `/downloads` | 誰が・どのデータを・何日にダウンロードしたか | sysadmin、`download-log-readers` の指定 |
+
+パラメータは `from`・`to`（上と同じ）、`cursor`（前の応答の `cursor`）、`limit`（既定 1000、上限 5000）。
+`items` の 1 件は「1 日・1 リソース・1 人」で、`day`、`packageId`、`resourceId`、`ownerOrg`（データセットがいま
+属する組織）、`kind`、`userId`（匿名なら `null`。匿名の人どうしを見分ける値は返しません）を持ちます。
+読めるユーザーは、システム管理者が管理画面の「サイト管理」で指定します。記録は 1 年で消えます。
 
 ## カテゴリー (groups)
 
@@ -861,7 +880,7 @@ MCP の `search_passages` と同じ検索です。パラメータは `q`（必�
 
 すべて sysadmin 限定。
 
-次の操作は、sysadmin の API トークンでは `403` になり、ログインしたセッションでだけ行えます（[システム管理者ガイド](/ja/system-admin-guide/#api-トークンでできない操作)）: ユーザーの作成・更新・削除・復元・完全削除、`DELETE /admin/data`、`PUT /admin/settings/registration-enabled`。
+次の操作は、sysadmin の API トークンでは `403` になり、ログインしたセッションでだけ行えます（[システム管理者ガイド](/ja/system-admin-guide/#api-トークンでできない操作)）: ユーザーの作成・更新・削除・復元・完全削除、`DELETE /admin/data`、`PUT /admin/settings/registration-enabled`、`PUT /admin/settings/download-log-readers`。
 
 | Method | Path                                | 説明                                                                                                                                                                                                                                       |
 | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

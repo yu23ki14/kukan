@@ -787,10 +787,31 @@ description for now is hiding it, or reprocessing the resource.
 | POST   | `/organizations/{nameOrId}/restore`          | Restore soft-deleted organization                                           | sysadmin   |
 | POST   | `/organizations/{nameOrId}/purge`            | Permanently delete soft-deleted organization (async, through the job queue) | sysadmin   |
 | GET    | `/organizations/{nameOrId}/members`          | List members                                                                | Org member |
+| GET    | `/organizations/{nameOrId}/downloads`        | Download counts of the organization's datasets                              | Org editor |
 | POST   | `/organizations/{nameOrId}/members`          | Add member / change role                                                    | Org admin  |
 | DELETE | `/organizations/{nameOrId}/members/{userId}` | Remove member                                                               | Org admin  |
 
 Member roles are one of `admin` / `editor` / `member`.
+
+`GET /organizations/{nameOrId}/downloads` counts the downloads of the datasets the organization holds now, in a
+period. `from` and `to` (`YYYY-MM-DD`, both included, at most 366 days; days end in the site's time zone) are
+required. Each of the `items` is a resource and a `kind` (`file`, a file; `redirect`, sent on to an external URL;
+`version`, a past version), with `count` (people × days: the same person fetching the same resource many times a
+day is 1) and `creatorCount` (how many of them were the dataset's own creator). Who downloaded is not returned.
+Not counted: previews, reads by MCP or the API, `HEAD`, and requests whose User-Agent has bot, crawler or spider
+in it.
+
+## Downloads
+
+| Method | Path         | Description                            | Auth                                            |
+| ------ | ------------ | -------------------------------------- | ----------------------------------------------- |
+| GET    | `/downloads` | Who downloaded which data on which day | sysadmin, users named in `download-log-readers` |
+
+Parameters: `from` and `to` (as above), `cursor` (the previous response's `cursor`) and `limit` (default 1000, at
+most 5000). Each of the `items` is one person, resource and day: `day`, `packageId`, `resourceId`, `ownerOrg` (the
+organization the dataset belongs to now), `kind` and `userId` (`null` for an anonymous download; nothing that tells
+anonymous people apart is returned). A system administrator names the users who may read it on the dashboard's
+site administration page. Records are deleted after a year.
 
 ## Categories (groups)
 
@@ -911,7 +932,7 @@ Issuing, listing and revoking tokens works only from a signed-in session; called
 
 All sysadmin only.
 
-The following return `403` with a sysadmin's API token and work only from a signed-in session ([System Admin Guide](/en/system-admin-guide/#what-an-api-token-cannot-do)): creating, updating, deleting, restoring and purging users, `DELETE /admin/data`, and `PUT /admin/settings/registration-enabled`.
+The following return `403` with a sysadmin's API token and work only from a signed-in session ([System Admin Guide](/en/system-admin-guide/#what-an-api-token-cannot-do)): creating, updating, deleting, restoring and purging users, `DELETE /admin/data`, `PUT /admin/settings/registration-enabled`, and `PUT /admin/settings/download-log-readers`.
 
 | Method | Path                                | Description                                                                                                                                                                                                                                                     |
 | ------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
