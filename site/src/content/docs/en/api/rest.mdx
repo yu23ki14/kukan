@@ -825,6 +825,48 @@ versions (`latestVersion` for the file the resource holds now, `sourceVersion` f
 extracted from). Where `describesLiveContent` is `false`, the file has been replaced and its text not yet
 extracted again: cite `sourceVersion`.
 
+## Activity
+
+| Method | Path        | Description                                                                  | Auth   |
+| ------ | ----------- | ---------------------------------------------------------------------------- | ------ |
+| GET    | `/activity` | Datasets created, updated, published and deleted, in the order they happened | Public |
+
+Only activity on datasets the caller may see is returned.
+Activity on private datasets, drafts and datasets in the trash goes only to users who may see them, and what
+happened while a dataset was private is not returned even after it is made public. Parameters: `since`
+(ISO 8601: start at this time), `cursor` (the previous response's `cursor`: read on from there) and `limit`
+(default 50, at most 100). `since` and `cursor` cannot be given together; with neither, reading starts at the
+beginning. Activity less than 5 seconds old is not returned yet.
+
+```json
+{
+  "items": [
+    {
+      "id": "…",
+      "type": "package.published",
+      "timestamp": "2026-12-13T01:02:03.456789Z",
+      "user": { "id": "…", "name": "taro", "displayName": "Taro Yamada" },
+      "package": {
+        "id": "…",
+        "name": "river-levels",
+        "title": "River levels",
+        "state": "active",
+        "private": false
+      },
+      "organization": { "id": "…", "name": "city-a", "title": "City A" }
+    }
+  ],
+  "cursor": "…",
+  "hasMore": false
+}
+```
+
+`type` is `package.created`, `package.updated`, `package.published` or `package.deleted`. `package` is the
+dataset as that change left it. A dataset created already published gets only `package.created` (with `state`
+`active`), no `package.published`. `user` is returned to signed-in callers only; anonymous callers get `null`.
+To read on, pass the last `cursor` you received (a `cursor` comes back even when there is nothing new). When
+`hasMore` is `true`, more is waiting now.
+
 ## Tags
 
 | Method | Path         | Description | Auth   |

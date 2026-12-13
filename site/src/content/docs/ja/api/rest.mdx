@@ -776,6 +776,47 @@ MCP の `search_passages` と同じ検索です。パラメータは `q`（必�
 `describesLiveContent` が `false` のときは、ファイルが差し替えられて本文の抽出が追いついていないので、引用には
 `sourceVersion` を使ってください。
 
+## アクティビティ (activity)
+
+| Method | Path        | 説明                                                       | 認証 |
+| ------ | ----------- | ---------------------------------------------------------- | ---- |
+| GET    | `/activity` | データセットの作成・更新・公開・削除を、書いた順に取得する | 公開 |
+
+閲覧できるデータセットの動きだけを返します。
+非公開・下書き・ゴミ箱のデータセットの動きは、それを見られるユーザーにだけ返ります。非公開だった間の動きは、
+あとで公開しても返りません。パラメータは `since`（ISO 8601。この時刻以降から読み始める）、`cursor`（前の応答の
+`cursor`。続きから読む）、`limit`（既定 50、上限 100）。`since` と `cursor` は同時に渡せません。どちらも無ければ
+最初から読みます。書いてから 5 秒たっていない動きは、まだ返りません。
+
+```json
+{
+  "items": [
+    {
+      "id": "…",
+      "type": "package.published",
+      "timestamp": "2026-12-13T01:02:03.456789Z",
+      "user": { "id": "…", "name": "taro", "displayName": "山田 太郎" },
+      "package": {
+        "id": "…",
+        "name": "river-levels",
+        "title": "水位",
+        "state": "active",
+        "private": false
+      },
+      "organization": { "id": "…", "name": "city-a", "title": "A 市" }
+    }
+  ],
+  "cursor": "…",
+  "hasMore": false
+}
+```
+
+`type` は `package.created` / `package.updated` / `package.published` / `package.deleted`。`package` は
+その操作のあとのデータセットの写しです。最初から公開で作ったデータセットは `package.created`（`state` が
+`active`）だけで、`package.published` は付きません。`user` はサインインした読み手にだけ返り、匿名では `null` です。
+読み進めるときは、最後に受け取った `cursor` を次に渡します（動きが無くても `cursor` は返ります）。
+`hasMore` が `true` なら、続きがすぐにあります。
+
 ## タグ (tags)
 
 | Method | Path         | 説明     | 認証 |

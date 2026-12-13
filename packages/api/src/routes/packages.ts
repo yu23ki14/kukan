@@ -458,14 +458,19 @@ packagesRouter.put('/:nameOrId', zValidator('json', updatePackageSchema), async 
   await service.getByNameOrIdWithAccessCheck(nameOrId, user, ['active', 'draft'])
 
   let before: { private: boolean; ownerOrg: string | null } | undefined
-  const pkg = await service.update(nameOrId, input, async (existing) => {
-    before = existing
-    await makePackageAuthorize(db, user, 'editor')(existing)
-    // Changing ownerOrg requires editor role in the target org
-    if (input.ownerOrg && input.ownerOrg !== existing.ownerOrg) {
-      await checkOrgRole(db, user, input.ownerOrg, 'editor')
-    }
-  })
+  const pkg = await service.update(
+    nameOrId,
+    input,
+    async (existing) => {
+      before = existing
+      await makePackageAuthorize(db, user, 'editor')(existing)
+      // Changing ownerOrg requires editor role in the target org
+      if (input.ownerOrg && input.ownerOrg !== existing.ownerOrg) {
+        await checkOrgRole(db, user, input.ownerOrg, 'editor')
+      }
+    },
+    user.id
+  )
 
   // Made private, or moved while private: fewer may see it now, and the index
   // must say so before the edit returns (see writeMarkedPackageDoc)
@@ -501,7 +506,7 @@ packagesRouter.delete('/:nameOrId', async (c) => {
     return c.json(purged)
   }
 
-  const pkg = await service.delete(nameOrId, makePackageAuthorize(db, user, 'editor'))
+  const pkg = await service.delete(nameOrId, makePackageAuthorize(db, user, 'editor'), user.id)
 
   // The delete marked the dataset: its document goes under the sync's lock,
   // taking the resource and content documents with it — or, the lock held,
@@ -526,7 +531,7 @@ packagesRouter.post('/:nameOrId/publish', async (c) => {
   const service = new PackageService(db)
   await service.getByNameOrIdWithAccessCheck(nameOrId, user, ['draft', 'active'])
 
-  const pkg = await service.publish(nameOrId, makePublishAuthorize(db, user))
+  const pkg = await service.publish(nameOrId, makePublishAuthorize(db, user), user.id)
 
   await rebuildPackageSearch(db, c.var, pkg.id)
   return c.json(pkg)
