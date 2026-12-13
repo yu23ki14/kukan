@@ -14,7 +14,8 @@ import {
 } from '@kukan/shared'
 import { OrganizationService } from '../services/organization-service'
 import { enqueueSearchDocSync } from '../services/search/search-index'
-import { checkOrgRole, ROSTER_ROLE } from '../auth/permissions'
+import { checkOrgRole, MANAGE_ROLE, ROSTER_ROLE } from '../auth/permissions'
+import { DownloadService, checkDayRange } from '../services/download-service'
 import { publicCache } from '../middleware/cache-control'
 import type { AppContext } from '../context'
 
@@ -176,6 +177,27 @@ organizationsRouter.get('/:nameOrId/members', async (c) => {
   const members = await service.listMembers(org.id)
   return c.json({ items: members })
 })
+
+// GET /api/v1/organizations/:nameOrId/downloads - Download counts of the
+// organization's datasets (ADR-076): editors and above, and no names
+organizationsRouter.get(
+  '/:nameOrId/downloads',
+  zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })),
+  async (c) => {
+    const db = c.get('db')
+    const user = c.get('user')
+    if (!user) throw new UnauthorizedError()
+
+    const org = await new OrganizationService(db).getByNameOrId(c.req.param('nameOrId'))
+    await checkOrgRole(db, user, org.id, MANAGE_ROLE)
+
+    const range = checkDayRange(c.req.valid('query'))
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(
+      await new DownloadService(db, c.get('env').TIME_ZONE).countForOrganization(org.id, range)
+    )
+  }
+)
 
 // POST /api/v1/organizations/:nameOrId/members - Add or update member
 organizationsRouter.post(

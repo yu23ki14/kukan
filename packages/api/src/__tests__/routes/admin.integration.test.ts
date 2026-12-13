@@ -941,6 +941,7 @@ describe('Admin API Routes', () => {
         'ai-summary-locale': 'ja',
         'site-metadata': [],
         'vocabulary-packs': [],
+        'download-log-readers': [],
       })
     })
 
@@ -2332,6 +2333,7 @@ describe('Admin API Routes', () => {
         { tbl: 'activity', col: 'user_id' },
         { tbl: 'audit_log', col: 'user_id' },
         { tbl: 'package', col: 'creator_user_id' },
+        { tbl: 'resource_download', col: 'user_id' },
         { tbl: 'resource_version', col: 'created_by' },
         { tbl: 'resource_version', col: 'purged_by' },
       ])

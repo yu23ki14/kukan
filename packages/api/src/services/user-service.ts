@@ -13,6 +13,7 @@ import {
   packageTable,
   activity,
   auditLog,
+  resourceDownload,
   resourceVersion,
 } from '@kukan/db'
 import {
@@ -263,6 +264,11 @@ export class UserService {
         WHERE type_review->>'reviewedBy' = ${userId}
       `)
       await tx.update(activity).set({ userId: null }).where(eq(activity.userId, userId))
+      // Their downloads stay counted, as anyone's: the key named them too
+      await tx
+        .update(resourceDownload)
+        .set({ userId: null, viewerKey: sql`'p:' || gen_random_uuid()` })
+        .where(eq(resourceDownload.userId, userId))
       await tx.update(auditLog).set({ userId: null }).where(eq(auditLog.userId, userId))
 
       await writeAudit(tx, actor, {
