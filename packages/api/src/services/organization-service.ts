@@ -47,6 +47,7 @@ import { listPurgeTargets, purgePackageStorage, purgePackagesSearchDocs } from '
 import { markPackageDocs } from './search/doc-marks'
 import { withResourceClaimsOrConflict } from './pipeline/pipeline-claim'
 import { deleteOrphanFreeTags } from './tag-service'
+import { deletePackageActivity } from './activity-service'
 
 /** Concurrency cap for per-package external cleanup during an org purge — keeps
  *  OpenSearch/S3 from being hammered while still finishing a large org promptly. */
@@ -391,6 +392,13 @@ export class OrganizationService {
 
       await this.db.transaction(async (tx) => {
         if (packageIds.length > 0) {
+          await deletePackageActivity(
+            tx,
+            tx
+              .select({ id: packageTable.id })
+              .from(packageTable)
+              .where(eq(packageTable.ownerOrg, id))
+          )
           await tx.delete(packageTable).where(eq(packageTable.ownerOrg, id))
           await deleteOrphanFreeTags(tx)
         }

@@ -920,7 +920,7 @@ bucket/
 |                     | `orphaned_object`                                               | `orphaned-object.ts`   | ストレージオブジェクトの回収予約（ADR-045）                                           |
 |                     | `fetch_rate_limit`                                              | `fetch-rate-limit.ts`  | 外部 URL 取得のホストごとの間隔                                                       |
 | 記録                | `audit_log`                                                     | `audit.ts`             | 監査ログ（`*_revision` の代替）                                                       |
-|                     | `activity`                                                      | `activity.ts`          | アクティビティストリーム                                                              |
+|                     | `activity`                                                      | `activity.ts`          | データセットの動き（ADR-075）                                                         |
 |                     | `ai_usage`                                                      | `ai-usage.ts`          | AI の呼び出しと利用量                                                                 |
 | 設定                | `system_setting`                                                | `system-setting.ts`    | ランタイム設定（ADR-036）。サイトのメタデータ（ADR-064）もここのキー                  |
 |                     | `announcement`                                                  | `announcement.ts`      | お知らせ                                                                              |
@@ -988,6 +988,13 @@ DuckLake のカタログ（ADR-043 層 2）は PostgreSQL ではなく、リソ�
 | `system_setting`   | `update`                                         | 設定の id     | `key`、`value`、`previous`                                                              |
 | `resource_version` | `purge_request` / `purge`                        | リソースの id | `version`、`reason`（`purge` は `rolledBack` も）                                       |
 | `resource_version` | `type_review`                                    | リソースの id | `version`、`choices`（列ごとの選択、Versioning ii-c §8.4）                              |
+
+**データセットの動き（`activity`）に書く操作**（ADR-075）: データセットの作成・更新・公開・削除を、その変更と
+同じトランザクションの最後に 1 行書く。`object_type` は `package`、`user_id` は操作した人、`data` は操作のあとの
+データセットの写し（`name`、`title`、`state`、`private`、`ownerOrg`）。`activity_type` は `package.created` /
+`package.updated` / `package.published` / `package.deleted`。書き込みは `packages/api/src/services/activity-service.ts`
+の `recordPackageActivity` を通す。データセットのパージ（組織のパージ、`DELETE /admin/data` を含む）はその行も消す。
+`GET /api/v1/activity` が、写しといまの姿の両方を `canViewPackage` で見られる行だけを書いた順に返す。
 
 ### 6.4 計画中の表（未実装）
 

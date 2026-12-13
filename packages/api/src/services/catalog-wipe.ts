@@ -5,11 +5,14 @@
  */
 
 import type { Database } from '@kukan/db'
-import { packageTable, organization, group, tag, vocabulary } from '@kukan/db'
+import { eq } from 'drizzle-orm'
+import { activity, packageTable, organization, group, tag, vocabulary } from '@kukan/db'
 import { writeAudit, type AuditActor } from './audit'
 
 export async function deleteAllCatalogData(db: Database, actor: AuditActor) {
   return db.transaction(async (tx) => {
+    // Every dataset's activity goes with them (ADR-075)
+    await tx.delete(activity).where(eq(activity.objectType, 'package'))
     const pkgs = await tx.delete(packageTable).returning({ id: packageTable.id })
     const orgs = await tx.delete(organization).returning({ id: organization.id })
     const grps = await tx.delete(group).returning({ id: group.id })

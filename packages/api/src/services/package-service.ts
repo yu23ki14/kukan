@@ -72,6 +72,7 @@ import {
   purgePackagesSearchDocs,
 } from './package-cleanup'
 import { withResourceClaimsOrConflict } from './pipeline/pipeline-claim'
+import { deletePackageActivity, recordPackageActivity } from './activity-service'
 
 /** Random placeholder name for a draft (ADR-039) — replaced before publish */
 export function generateDraftPackageName(): string {
@@ -728,6 +729,7 @@ export class PackageService {
       pkg.id,
       input.resources ?? []
     )
+    await recordPackageActivity(tx, 'package.created', pkg, opts.creatorUserId)
 
     return { ...pkg, resources }
   }
@@ -763,7 +765,13 @@ export class PackageService {
     })
   }
 
-  async update(nameOrId: string, input: UpdatePackageInput, authorize?: PackageAuthorize) {
+  /** `actorUserId` is recorded as who made the change (ADR-075) */
+  async update(
+    nameOrId: string,
+    input: UpdatePackageInput,
+    authorize?: PackageAuthorize,
+    actorUserId?: string
+  ) {
     return await this.db.transaction(async (tx) => {
       const existing = await this.getByNameOrId(nameOrId, ['active', 'draft'], {
         tx,
@@ -874,12 +882,13 @@ export class PackageService {
       if (!isDraft && (tagsChanged || updated.title !== existing.title)) {
         await markPackageResourceEmbeddings(tx, existing.id)
       }
+      await recordPackageActivity(tx, 'package.updated', updated, actorUserId)
 
       return updated
     })
   }
 
-  async delete(nameOrId: string, authorize?: PackageAuthorize) {
+  async delete(nameOrId: string, authorize?: PackageAuthorize, actorUserId?: string) {
     return await this.db.transaction(async (tx) => {
       const existing = await this.getByNameOrId(nameOrId, 'active', { tx, forUpdate: true })
       if (authorize) await authorize(existing)
@@ -897,6 +906,7 @@ export class PackageService {
       // while the dataset was live can write one back; marked, the next sync
       // removes it again
       await markPackageResourceDocs(tx, existing.id)
+      await recordPackageActivity(tx, 'package.deleted', deleted!, actorUserId)
 
       return deleted!
     })
@@ -955,6 +965,7 @@ export class PackageService {
             'package-state-changed'
           )
         await deleteOrphanFreeTags(tx)
+        await deletePackageActivity(tx, [deleted.id])
         await queueResourceLakesDeletion(deps.queue, tx, resourceIds)
         return deleted
       })
@@ -1083,7 +1094,7 @@ export class PackageService {
    * so the caller can re-run the publish-time sync (retry after a search-sync
    * failure) — the sync writes only what is marked.
    */
-  async publish(nameOrId: string, authorize?: PackageAuthorize) {
+  async publish(nameOrId: string, authorize?: PackageAuthorize, actorUserId?: string) {
     return await this.db.transaction(async (tx) => {
       const existing = await this.getByNameOrId(nameOrId, ['draft', 'active'], {
         tx,
@@ -1139,6 +1150,7 @@ export class PackageService {
       // In the same transaction, as for restore. A draft's resources have
       // no vectors yet: their marks were cleared unbuilt (ADR-039)
       await markPackageResourceDocs(tx, existing.id, { embeddings: true })
+      await recordPackageActivity(tx, 'package.published', published, actorUserId)
 
       return published
     })
@@ -1184,6 +1196,7 @@ export class PackageService {
         throw new ConflictError('Package is no longer claimed for purge')
       }
       await deleteOrphanFreeTags(tx)
+      await deletePackageActivity(tx, [purged.id])
       await queueResourceLakesDeletion(queue, tx, resourceIds)
       return purged
     })

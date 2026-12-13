@@ -438,3 +438,52 @@ export async function packageVisibilitySql(
       )
     : eq(packageTable.private, false)
 }
+
+/**
+ * The columns {@link canViewPackage} decides on, as SQL: a package's own
+ * columns, or a copy of them kept elsewhere (an activity's snapshot of the
+ * dataset as it was).
+ */
+export interface PackageViewColumns {
+  state: SQL | PgColumn
+  private: SQL | PgColumn
+  ownerOrg: SQL | PgColumn
+  creatorUserId: SQL | PgColumn
+}
+
+/**
+ * {@link canViewPackage} as a SQL predicate, for a list that has to be paged
+ * in the database. Returns a builder so one viewer's memberships are read once
+ * and applied to several sets of columns; the builder returns `undefined` for
+ * a sysadmin, who sees everything.
+ */
+export async function packageViewSql(
+  db: Database,
+  viewer: AuthUser | undefined
+): Promise<(cols: PackageViewColumns) => SQL | undefined> {
+  if (viewer?.sysadmin) return () => undefined
+  const [memberOrgIds = [], editorOrgIds = []] = viewer
+    ? await Promise.all([resolveUserOrgIds(db, viewer), resolveUserOrgIds(db, viewer, 'editor')])
+    : []
+  const inOrgs = (col: SQL, ids: string[]) => (ids.length > 0 ? inArray(col, ids) : sql`false`)
+  return (columns) => {
+    // As SQL: a column and an expression then take the same overload of eq()
+    const cols = {
+      state: sql`${columns.state}`,
+      private: sql`${columns.private}`,
+      ownerOrg: sql`${columns.ownerOrg}`,
+      creatorUserId: sql`${columns.creatorUserId}`,
+    }
+    const listed = and(eq(cols.state, 'active'), eq(cols.private, false))!
+    if (!viewer) return listed
+    return or(
+      listed,
+      and(eq(cols.state, 'active'), inOrgs(cols.ownerOrg, memberOrgIds)),
+      and(eq(cols.state, 'deleted'), inOrgs(cols.ownerOrg, memberOrgIds)),
+      and(
+        inArray(cols.state, ['draft', 'purging']),
+        or(eq(cols.creatorUserId, viewer.id), inOrgs(cols.ownerOrg, editorOrgIds))
+      )
+    )!
+  }
+}
